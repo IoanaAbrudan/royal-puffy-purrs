@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 
@@ -78,6 +79,14 @@ export function AdminLoginForm() {
       <Button type="submit" className="w-full" disabled={loading}>
         {loading ? "Signing in…" : "Sign in"}
       </Button>
+      <p className="text-muted-foreground text-center text-sm">
+        <Link
+          href="/admin/forgot-password"
+          className="hover:text-primary underline"
+        >
+          Forgot your password?
+        </Link>
+      </p>
     </form>
   );
 }
