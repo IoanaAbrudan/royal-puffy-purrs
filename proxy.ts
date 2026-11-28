@@ -3,7 +3,14 @@ import type { NextRequest } from "next/server";
 
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth-session";
 
-const PUBLIC_ADMIN_PATHS = new Set(["/admin/login", "/api/admin/login"]);
+const PUBLIC_ADMIN_PATHS = new Set([
+  "/admin/login",
+  "/api/admin/login",
+  "/admin/forgot-password",
+  "/api/admin/forgot-password",
+  "/admin/reset-password",
+  "/api/admin/reset-password",
+]);
 
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

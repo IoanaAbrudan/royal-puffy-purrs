@@ -29,6 +29,7 @@
 # admin-managed content (generated locally)
 /data/hotel-suites.json
 /data/cats.json
+/data/admin-credentials.json
 
 # debug
 npm-debug.log*

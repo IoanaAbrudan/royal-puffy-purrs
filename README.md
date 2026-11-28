@@ -81,6 +81,36 @@ Generate a session secret with `openssl rand -base64 32`.
 
 Environment variable changes only take effect after a redeploy.
 
+### Forgot password (reset by email)
+
+`/admin/login` links to `/admin/forgot-password`. The seller enters their email, receives a link that is valid for 30 minutes and works once, and chooses a new password (12 to 128 characters).
+
+The app cannot change a Vercel environment variable at runtime, so a reset password is stored as a salted scrypt hash in a small key-value database instead. Once a password has been set this way it **takes precedence over `ADMIN_PASSWORD`**. Changing `ADMIN_PASSWORD` in Vercel afterwards has no effect until the stored value is deleted.
+
+The live site needs two extra services, both configured with environment variables and then a redeploy:
+
+| Variable                                              | Purpose                                                                                                                                 |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Credential store. Add Upstash Redis from the Vercel Marketplace, which also sets the equivalent `KV_REST_API_URL` / `KV_REST_API_TOKEN` |
+| `RESEND_API_KEY`                                      | Sends the reset email through [Resend](https://resend.com)                                                                              |
+| `PASSWORD_RESET_FROM_EMAIL`                           | Sender address, on a domain verified in Resend                                                                                          |
+
+Mark all of these **Sensitive** in Vercel. Until both services are configured, the forgot-password page reports that reset is unavailable and sign-in keeps working with `ADMIN_PASSWORD` exactly as before.
+
+Local development needs none of this. With the variables empty, the reset link is printed to the terminal running `npm run dev`, and the new password is kept in `data/admin-credentials.json`, which is gitignored.
+
+How it behaves:
+
+- The page answers the same way whether or not the address matches, and only the `ADMIN_EMAIL` address is ever emailed.
+- At most one reset email is sent per minute.
+- Links are signed, expire after 30 minutes, and stop working as soon as the password changes, so each works once and older links die when a newer one is used.
+- The link is built from `NEXT_PUBLIC_SITE_URL`, never from request headers, so that variable must be your real domain.
+
+Known limits:
+
+- Signing in again is required after a reset, but a session that is already open stays valid until it expires (8 hours).
+- Anyone who can read the `ADMIN_EMAIL` inbox can reset the password, so protect that mailbox.
+
 ## Figma integration
 
 Design file: [Royal Puffy Purrs - Homepage](https://www.figma.com/design/SBIzNeUABkOiXfr5Pd7U4n/Royal-Puffy-Purrs-Homepage)

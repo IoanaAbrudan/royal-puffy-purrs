@@ -12,7 +12,7 @@ export function isSessionSecretConfigured() {
   return Boolean(secret) && secret!.length >= MIN_SECRET_LENGTH;
 }
 
-function getSecret() {
+export function getSecret() {
   const secret = process.env.AUTH_SECRET;
   if (!secret || secret.length < MIN_SECRET_LENGTH) {
     if (process.env.NODE_ENV === "production") {

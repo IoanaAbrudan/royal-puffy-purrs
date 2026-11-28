@@ -49,7 +49,20 @@ export async function POST(request: Request) {
   }
 
   const { email, password } = parsed.data;
-  if (!verifyCredentials(email, password)) {
+  let valid: boolean;
+  try {
+    valid = await verifyCredentials(email, password);
+  } catch (error) {
+    console.error("Admin sign-in could not check credentials", error);
+    return NextResponse.json(
+      {
+        error: "Sign-in is temporarily unavailable. Please try again shortly.",
+      },
+      { status: 503 },
+    );
+  }
+
+  if (!valid) {
     return NextResponse.json(
       { error: "Invalid email or password" },
       { status: 401 },
