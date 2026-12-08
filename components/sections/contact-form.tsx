@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { siteConfig } from "@/content/site";
 
 const contactSchema = z.object({
   name: z.string().min(2, "Please enter your full name"),
@@ -26,6 +27,12 @@ const contactSchema = z.object({
 
 type ContactFormValues = z.infer<typeof contactSchema>;
 
+const inquiryLabels = {
+  hotel: "Cat hotel booking",
+  sale: "Cats for sale",
+  general: "General enquiry",
+} as const;
+
 export function ContactForm() {
   const searchParams = useSearchParams();
   const [submitted, setSubmitted] = useState(false);
@@ -35,7 +42,9 @@ export function ContactForm() {
   const catParam = searchParams.get("cat");
   const suiteParam = searchParams.get("suite");
   const defaultInquiry =
-    inquiryParam === "sale" || inquiryParam === "hotel" || inquiryParam === "general"
+    inquiryParam === "sale" ||
+    inquiryParam === "hotel" ||
+    inquiryParam === "general"
       ? inquiryParam
       : "hotel";
   const defaultMessage =
@@ -73,24 +82,48 @@ export function ContactForm() {
     if (data.website) return;
     setSubmitError(null);
 
-    const response = await fetch("/api/contact", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: data.name,
-        email: data.email,
-        phone: data.phone,
-        inquiryType: data.inquiryType,
-        message: data.message,
-      }),
-    });
+    const inquiryLabel = inquiryLabels[data.inquiryType];
+    const response = await fetch(
+      `https://formsubmit.co/ajax/${encodeURIComponent(siteConfig.contact.email)}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          name: data.name,
+          email: data.email,
+          phone: data.phone?.trim() ? data.phone.trim() : "Not provided",
+          inquiryType: inquiryLabel,
+          message: data.message,
+          _subject: `Royal Puffy Purrs — ${inquiryLabel} from ${data.name}`,
+          _captcha: "false",
+          _template: "table",
+        }),
+      },
+    );
 
-    if (!response.ok) {
-      const payload = (await response.json().catch(() => null)) as {
-        error?: string;
-      } | null;
+    const payload = (await response.json().catch(() => null)) as {
+      success?: string | boolean;
+      message?: string;
+    } | null;
+
+    const rejected =
+      !response.ok ||
+      payload?.success === false ||
+      payload?.success === "false";
+
+    if (rejected) {
+      const message = payload?.message ?? "";
+      if (/activ/i.test(message)) {
+        setSubmitError(
+          "Please check the cattery inbox for a FormSubmit activation email and click Activate Form, then try again.",
+        );
+        return;
+      }
       setSubmitError(
-        payload?.error ??
+        message ||
           "We could not send your message. Please try again or email us directly.",
       );
       return;
@@ -125,7 +158,12 @@ export function ContactForm() {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
       <div className="sr-only" aria-hidden>
         <Label htmlFor="website">Website</Label>
-        <Input id="website" tabIndex={-1} autoComplete="off" {...register("website")} />
+        <Input
+          id="website"
+          tabIndex={-1}
+          autoComplete="off"
+          {...register("website")}
+        />
       </div>
 
       <div className="grid gap-5 sm:grid-cols-2">
