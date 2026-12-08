@@ -141,13 +141,16 @@ export function CatsAdminSection({
     event.preventDefault();
     onError(null);
     onMessage(null);
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const id = String(form.get("id"));
+    const photo = form.get("photo");
     const response = await fetch("/api/admin/cats", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        id: String(form.get("id")),
+        id,
         name: String(form.get("name")),
         breed: String(form.get("breed")),
         age: String(form.get("age")),
@@ -162,8 +165,33 @@ export function CatsAdminSection({
       onError(data.error ?? "Could not create cat");
       return;
     }
-    onMessage("Cat listing created.");
-    event.currentTarget.reset();
+
+    if (photo instanceof File && photo.size > 0) {
+      const imageData = new FormData();
+      imageData.append("file", photo);
+      const imageResponse = await fetch(`/api/admin/cats/${id}/image`, {
+        method: "POST",
+        credentials: "same-origin",
+        body: imageData,
+      });
+      if (!imageResponse.ok) {
+        const imageError = (await imageResponse.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        onError(
+          imageError.error ??
+            "Cat listing created, but the photo upload failed. You can upload it below.",
+        );
+        formElement.reset();
+        await loadStore();
+        return;
+      }
+      onMessage("Cat listing created with photo.");
+    } else {
+      onMessage("Cat listing created.");
+    }
+
+    formElement.reset();
     await loadStore();
   }
 
@@ -245,6 +273,18 @@ export function CatsAdminSection({
               <Label htmlFor="cat-alt">Image alt text (optional)</Label>
               <Input id="cat-alt" name="imageAlt" />
             </div>
+            <div className="space-y-2 sm:col-span-2">
+              <Label htmlFor="cat-photo">Photo (optional)</Label>
+              <Input
+                id="cat-photo"
+                name="photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+              />
+              <p className="text-xs text-muted-foreground">
+                JPEG, PNG, or WebP. You can also add a photo later after creating the listing.
+              </p>
+            </div>
             <div className="sm:col-span-2">
               <Button type="submit">Create cat listing</Button>
             </div>
@@ -304,6 +344,11 @@ function CatEditor({
   const [temperament, setTemperament] = useState(cat.temperament);
   const [status, setStatus] = useState(cat.status);
   const [imageAlt, setImageAlt] = useState(cat.imageAlt ?? "");
+  const [imageFailed, setImageFailed] = useState(false);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [cat.id, cat.imagePath, imageVersion]);
 
   return (
     <Card>
@@ -314,17 +359,18 @@ function CatEditor({
       <CardContent className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <div className="space-y-3">
           <div className="bg-muted relative aspect-square overflow-hidden rounded-xl">
-            {cat.imagePath ? (
+            {cat.imagePath && !imageFailed ? (
               <Image
                 src={`${cat.imagePath}?v=${imageVersion}`}
                 alt={cat.imageAlt ?? cat.name}
                 fill
                 className="object-contain p-2"
                 unoptimized
+                onError={() => setImageFailed(true)}
               />
             ) : (
-              <div className="text-muted-foreground flex h-full items-center justify-center text-sm">
-                No photo yet
+              <div className="text-muted-foreground flex h-full items-center justify-center px-4 text-center text-sm">
+                No photo yet — upload one below
               </div>
             )}
           </div>
@@ -336,12 +382,13 @@ function CatEditor({
               if (file) void onUpload(cat.id, file);
             }}
           />
-          <div className="flex flex-wrap gap-2">
+          <div className="flex w-full flex-col gap-2">
             {cat.imagePath && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="w-full"
                 onClick={() => void onDeleteImage(cat.id)}
               >
                 Delete photo
@@ -351,6 +398,7 @@ function CatEditor({
               type="button"
               variant="outline"
               size="sm"
+              className="w-full"
               onClick={() => void onDeleteCat(cat.id)}
             >
               Delete listing
