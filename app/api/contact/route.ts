@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 
+import { saveContactSubmission } from "@/lib/contact-store";
 import { isEmailConfigured, sendEmail } from "@/lib/email";
 import { siteConfig } from "@/content/site";
 
@@ -27,6 +28,45 @@ function escapeHtml(value: string) {
     .replaceAll("'", "&#39;");
 }
 
+async function trySendNotification(input: {
+  contactEmail: string;
+  name: string;
+  email: string;
+  phone: string;
+  inquiryLabel: string;
+  message: string;
+  subject: string;
+}) {
+  if (!process.env.RESEND_API_KEY || !isEmailConfigured()) {
+    return;
+  }
+
+  const text = [
+    `Inquiry type: ${input.inquiryLabel}`,
+    `Name: ${input.name}`,
+    `Email: ${input.email}`,
+    `Phone: ${input.phone}`,
+    "",
+    input.message,
+  ].join("\n");
+
+  const html = `
+    <h2>${escapeHtml(input.inquiryLabel)}</h2>
+    <p><strong>Name:</strong> ${escapeHtml(input.name)}</p>
+    <p><strong>Email:</strong> ${escapeHtml(input.email)}</p>
+    <p><strong>Phone:</strong> ${escapeHtml(input.phone)}</p>
+    <p>${escapeHtml(input.message).replaceAll("\n", "<br />")}</p>
+  `;
+
+  await sendEmail({
+    to: input.contactEmail,
+    subject: input.subject,
+    text,
+    html,
+    replyTo: input.email,
+  });
+}
+
 export async function POST(request: Request) {
   let body: unknown;
   try {
@@ -43,54 +83,43 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!process.env.RESEND_API_KEY || !isEmailConfigured()) {
-    return NextResponse.json(
-      {
-        error:
-          "Server email is not configured. The contact page sends via FormSubmit in the browser.",
-      },
-      { status: 503 },
-    );
-  }
-
-  const contactEmail =
-    process.env.CONTACT_EMAIL ?? siteConfig.contact.email;
+  const contactEmail = process.env.CONTACT_EMAIL ?? siteConfig.contact.email;
   const { name, email, phone, inquiryType, message } = parsed.data;
   const inquiryLabel = inquiryLabels[inquiryType];
   const subject = `Royal Puffy Purrs — ${inquiryLabel} from ${name}`;
   const phoneValue = phone?.trim() ? phone.trim() : "Not provided";
 
-  const text = [
-    `Inquiry type: ${inquiryLabel}`,
-    `Name: ${name}`,
-    `Email: ${email}`,
-    `Phone: ${phoneValue}`,
-    "",
-    message,
-  ].join("\n");
-
-  const html = `
-    <h2>${escapeHtml(inquiryLabel)}</h2>
-    <p><strong>Name:</strong> ${escapeHtml(name)}</p>
-    <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-    <p><strong>Phone:</strong> ${escapeHtml(phoneValue)}</p>
-    <p>${escapeHtml(message).replaceAll("\n", "<br />")}</p>
-  `;
-
   try {
-    await sendEmail({
-      to: contactEmail,
-      subject,
-      text,
-      html,
-      replyTo: email,
+    await saveContactSubmission({
+      name,
+      email,
+      phone: phoneValue,
+      inquiryType,
+      inquiryLabel,
+      message,
     });
-    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("POST /api/contact failed", error);
+    console.error("POST /api/contact store failed", error);
     return NextResponse.json(
       { error: "Could not send your message. Please try again later." },
       { status: 502 },
     );
   }
+
+  try {
+    await trySendNotification({
+      contactEmail,
+      name,
+      email,
+      phone: phoneValue,
+      inquiryLabel,
+      message,
+      subject,
+    });
+  } catch (error) {
+    // Submission is already stored; email is best-effort.
+    console.error("POST /api/contact email failed", error);
+  }
+
+  return NextResponse.json({ success: true });
 }

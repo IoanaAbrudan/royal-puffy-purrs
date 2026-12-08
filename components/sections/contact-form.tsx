@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { siteConfig } from "@/content/site";
 
 const contactSchema = z.object({
   name: z.string().min(2, "Please enter your full name"),
@@ -26,12 +25,6 @@ const contactSchema = z.object({
 });
 
 type ContactFormValues = z.infer<typeof contactSchema>;
-
-const inquiryLabels = {
-  hotel: "Cat hotel booking",
-  sale: "Cats for sale",
-  general: "General enquiry",
-} as const;
 
 export function ContactForm() {
   const searchParams = useSearchParams();
@@ -82,55 +75,38 @@ export function ContactForm() {
     if (data.website) return;
     setSubmitError(null);
 
-    const inquiryLabel = inquiryLabels[data.inquiryType];
-    const response = await fetch(
-      `https://formsubmit.co/ajax/${encodeURIComponent(siteConfig.contact.email)}`,
-      {
+    try {
+      const response = await fetch("/api/contact", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: data.name,
           email: data.email,
-          phone: data.phone?.trim() ? data.phone.trim() : "Not provided",
-          inquiryType: inquiryLabel,
+          phone: data.phone,
+          inquiryType: data.inquiryType,
           message: data.message,
-          _subject: `Royal Puffy Purrs — ${inquiryLabel} from ${data.name}`,
-          _captcha: "false",
-          _template: "table",
         }),
-      },
-    );
+      });
 
-    const payload = (await response.json().catch(() => null)) as {
-      success?: string | boolean;
-      message?: string;
-    } | null;
+      const payload = (await response.json().catch(() => null)) as {
+        error?: string;
+      } | null;
 
-    const rejected =
-      !response.ok ||
-      payload?.success === false ||
-      payload?.success === "false";
-
-    if (rejected) {
-      const message = payload?.message ?? "";
-      if (/activ/i.test(message)) {
+      if (!response.ok) {
         setSubmitError(
-          "Please check the cattery inbox for a FormSubmit activation email and click Activate Form, then try again.",
+          payload?.error ??
+            "We could not send your message. Please try again or email us directly.",
         );
         return;
       }
-      setSubmitError(
-        message ||
-          "We could not send your message. Please try again or email us directly.",
-      );
-      return;
-    }
 
-    setSubmitted(true);
-    reset({ inquiryType: "hotel", website: "" });
+      setSubmitted(true);
+      reset({ inquiryType: "hotel", website: "" });
+    } catch {
+      setSubmitError(
+        "We could not send your message. Please try again or email us directly.",
+      );
+    }
   }
 
   if (submitted) {
