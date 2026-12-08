@@ -91,7 +91,7 @@ The live site needs two extra services, both configured with environment variabl
 
 | Variable                                              | Purpose                                                                                                                                 |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Credential store. Add Upstash Redis from the Vercel Marketplace, which also sets the equivalent `KV_REST_API_URL` / `KV_REST_API_TOKEN` |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Credential store and persistent cat listings in production. Add Upstash Redis from the Vercel Marketplace, which also sets the equivalent `KV_REST_API_URL` / `KV_REST_API_TOKEN` |
 | `RESEND_API_KEY`                                      | Sends the reset email through [Resend](https://resend.com)                                                                              |
 | `PASSWORD_RESET_FROM_EMAIL`                           | Sender address, on a domain verified in Resend                                                                                          |
 

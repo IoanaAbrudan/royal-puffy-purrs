@@ -47,7 +47,9 @@ export async function DELETE(_request: Request, context: RouteContext) {
     revalidatePath("/");
     return NextResponse.json({ success: true });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Could not delete cat";
-    return NextResponse.json({ error: message }, { status: 404 });
+    const message =
+      error instanceof Error ? error.message : "Could not delete cat";
+    const status = message === "Cat not found" ? 404 : 500;
+    return NextResponse.json({ error: message }, { status });
   }
 }
