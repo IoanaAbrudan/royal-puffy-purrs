@@ -3,10 +3,19 @@ type EmailMessage = {
   subject: string;
   text: string;
   html: string;
+  replyTo?: string;
 };
 
+function getFromAddress() {
+  return (
+    process.env.EMAIL_FROM ||
+    process.env.PASSWORD_RESET_FROM_EMAIL ||
+    null
+  );
+}
+
 export function isEmailConfigured() {
-  if (process.env.RESEND_API_KEY && process.env.PASSWORD_RESET_FROM_EMAIL) {
+  if (process.env.RESEND_API_KEY && getFromAddress()) {
     return true;
   }
   return process.env.NODE_ENV !== "production";
@@ -14,12 +23,12 @@ export function isEmailConfigured() {
 
 export async function sendEmail(message: EmailMessage): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.PASSWORD_RESET_FROM_EMAIL;
+  const from = getFromAddress();
 
   if (!apiKey || !from) {
     if (process.env.NODE_ENV === "production") {
       throw new Error(
-        "Email is not configured (RESEND_API_KEY, PASSWORD_RESET_FROM_EMAIL)",
+        "Email is not configured (RESEND_API_KEY, EMAIL_FROM / PASSWORD_RESET_FROM_EMAIL)",
       );
     }
     console.info(
@@ -40,6 +49,7 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
       subject: message.subject,
       text: message.text,
       html: message.html,
+      ...(message.replyTo ? { reply_to: message.replyTo } : {}),
     }),
   });
 

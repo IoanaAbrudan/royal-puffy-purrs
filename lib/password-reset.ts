@@ -33,7 +33,7 @@ export function getResetAvailability() {
     missing.push("UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN");
   }
   if (!isEmailConfigured()) {
-    missing.push("RESEND_API_KEY / PASSWORD_RESET_FROM_EMAIL");
+    missing.push("RESEND_API_KEY / EMAIL_FROM (or PASSWORD_RESET_FROM_EMAIL)");
   }
   return { available: missing.length === 0, missing };
 }
