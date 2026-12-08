@@ -21,6 +21,10 @@ export const metadata: Metadata = createPageMetadata({
   },
 });
 
+// Cat listings are edited in admin and stored in Redis; keep the homepage dynamic
+// so deletes/creates show without waiting for a new deploy.
+export const dynamic = "force-dynamic";
+
 export default function HomePage() {
   return (
     <>
