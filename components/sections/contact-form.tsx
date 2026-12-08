@@ -137,11 +137,15 @@ export function ContactForm() {
     return (
       <div
         role="status"
-        className="rounded-xl border border-border bg-secondary/40 p-6"
+        aria-live="polite"
+        className="rounded-xl border border-primary/30 bg-secondary/50 p-6"
       >
-        <p className="font-medium">Thank you — we received your message.</p>
+        <p className="text-lg font-semibold text-primary">
+          Your message has been submitted
+        </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Our concierge team will reply within one business day.
+          Thank you — we have received your enquiry and will reply within one
+          business day.
         </p>
         <Button
           className="mt-4"
