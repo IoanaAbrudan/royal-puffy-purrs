@@ -84,7 +84,7 @@ const defaultSuites: HotelSuiteRecord[] = [
       "Wooden hideaway & feeding station",
       "Quiet wood-panelled walls",
     ],
-    imagePath: "/hotel/deluxe-suite.jpg",
+    imagePath: "/hotel/garden-suite-interior.jpg",
     imageAlt:
       "Deluxe climbing suite with designer cat tree, wooden house, and feeding bowls",
     objectPosition: "center 35%",
@@ -99,40 +99,10 @@ const defaultSuites: HotelSuiteRecord[] = [
       "Natural light & garden outlook",
       "Secure individual access",
     ],
-    imagePath: "/hotel/suites-hallway.jpg",
+    imagePath: "/hotel/garden-suite-hallway.jpg",
     imageAlt:
       "Row of private cat hotel suites with glass doors and garden views",
     objectPosition: "center 40%",
-  },
-  {
-    id: "cozy-cubby",
-    title: "Cozy wall cubby",
-    description:
-      "Handcrafted wooden hideaways for snoozing, peeking, and feeling safely tucked away.",
-    highlights: [
-      "Handcrafted pine cubby with cat-head cutout",
-      "Soft patterned bedding",
-      "Perfect for pairs who cuddle",
-    ],
-    imagePath: "/hotel/cozy-cubby.jpg",
-    imageAlt:
-      "Ginger and grey kittens cuddling inside a handcrafted wooden wall cubby",
-    objectPosition: "center 42%",
-  },
-  {
-    id: "wall-cubby",
-    title: "Garden wall cubby",
-    description:
-      "Elevated wooden cubby with ladder access — ideal for curious climbers who love a view.",
-    highlights: [
-      "Wall-mounted cubby with ladder",
-      "Natural wood panel walls",
-      "Quiet peek-and-rest nook",
-    ],
-    imagePath: "/hotel/wall-cubby.jpg",
-    imageAlt:
-      "Ginger kitten in an elevated wooden wall cubby with ladder access",
-    objectPosition: "center 30%",
   },
   {
     id: "suite-gallery",
@@ -144,7 +114,7 @@ const defaultSuites: HotelSuiteRecord[] = [
       "Secure mesh-screen doors",
       "Bright, airy environment",
     ],
-    imagePath: "/hotel/suite-gallery.jpg",
+    imagePath: "/hotel/garden-suite-hallway.jpg",
     imageAlt:
       "Interior corridor of luxury cat suites with wooden doors and natural light",
     objectPosition: "center 38%",
@@ -166,6 +136,6 @@ export const hotelContent = {
     "24/7 webcam monitoring for peace of mind",
     "Stainless feeding stations & premium litter care",
   ],
-  imageVersion: 4,
+  imageVersion: 5,
   suites: defaultSuites,
 } as const;

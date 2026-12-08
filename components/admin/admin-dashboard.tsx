@@ -378,6 +378,14 @@ function SuiteEditor({
   const [highlights, setHighlights] = useState(suite.highlights.join("\n"));
   const [imageAlt, setImageAlt] = useState(suite.imageAlt);
   const [objectPosition, setObjectPosition] = useState(suite.objectPosition);
+  const [imageFailed, setImageFailed] = useState(false);
+
+  const previewPath = suite.images?.[0]?.imagePath ?? suite.imagePath;
+  const previewAlt = suite.images?.[0]?.imageAlt ?? suite.imageAlt;
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [suite.id, previewPath, imageVersion]);
 
   return (
     <Card>
@@ -388,13 +396,20 @@ function SuiteEditor({
       <CardContent className="grid gap-6 lg:grid-cols-[240px_1fr]">
         <div className="space-y-3">
           <div className="bg-muted relative aspect-[4/3] overflow-hidden rounded-xl">
-            <Image
-              src={`${suite.imagePath}?v=${imageVersion}`}
-              alt={suite.imageAlt}
-              fill
-              className="object-cover"
-              unoptimized
-            />
+            {previewPath && !imageFailed ? (
+              <Image
+                src={`${previewPath}?v=${imageVersion}`}
+                alt={previewAlt}
+                fill
+                className="object-cover"
+                unoptimized
+                onError={() => setImageFailed(true)}
+              />
+            ) : (
+              <div className="text-muted-foreground flex h-full items-center justify-center px-4 text-center text-sm">
+                No photo yet — upload one below
+              </div>
+            )}
           </div>
           <Input
             type="file"
@@ -404,11 +419,12 @@ function SuiteEditor({
               if (file) void onUpload(suite.id, file);
             }}
           />
-          <div className="flex gap-2">
+          <div className="flex w-full flex-col gap-2">
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="w-full"
               onClick={() => void onDeleteImage(suite.id)}
             >
               Remove from site
@@ -417,6 +433,7 @@ function SuiteEditor({
               type="button"
               variant="outline"
               size="sm"
+              className="w-full"
               onClick={() => void onDeleteSuite(suite.id)}
             >
               Delete suite
