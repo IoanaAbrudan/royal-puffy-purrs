@@ -7,10 +7,12 @@ import {
   type CatListing,
   type CatListingRecord,
 } from "@/content/cats";
+import { getKvRestConfig, kvRestCommand } from "@/lib/kv-rest";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DATA_FILE = path.join(DATA_DIR, "cats.json");
 const CATS_DIR = path.join(process.cwd(), "public", "cats");
+const CATS_KV_KEY = "royal-puffy-purrs:cats-store";
 
 export type CatsStoreData = {
   imageVersion: number;
@@ -31,26 +33,82 @@ function defaultStore(): CatsStoreData {
   };
 }
 
-async function readStore(): Promise<CatsStoreData> {
-  try {
-    const raw = await readFile(DATA_FILE, "utf8");
-    const parsed = JSON.parse(raw) as CatsStoreData;
-
-    const seen = new Set<string>();
-    parsed.cats = parsed.cats.filter((cat) => {
-      if (seen.has(cat.id)) return false;
+function normalizeStore(parsed: CatsStoreData): CatsStoreData {
+  const seen = new Set<string>();
+  return {
+    imageVersion:
+      typeof parsed.imageVersion === "number"
+        ? parsed.imageVersion
+        : catsContent.imageVersion,
+    cats: (parsed.cats ?? []).filter((cat) => {
+      if (!cat?.id || seen.has(cat.id)) return false;
       seen.add(cat.id);
       return true;
-    });
+    }),
+  };
+}
 
-    return parsed;
+function parseStorePayload(result: unknown): CatsStoreData | null {
+  if (result == null) return null;
+
+  if (typeof result === "string") {
+    if (!result) return null;
+    return normalizeStore(JSON.parse(result) as CatsStoreData);
+  }
+
+  if (typeof result === "object") {
+    return normalizeStore(result as CatsStoreData);
+  }
+
+  return null;
+}
+
+async function readStoreFromKv(): Promise<CatsStoreData | null> {
+  const config = getKvRestConfig();
+  if (!config) return null;
+
+  const result = await kvRestCommand(config, ["GET", CATS_KV_KEY]);
+  return parseStorePayload(result);
+}
+
+async function writeStoreToKv(data: CatsStoreData) {
+  const config = getKvRestConfig();
+  if (!config) {
+    throw new Error("Cat store KV is not configured");
+  }
+  await kvRestCommand(config, ["SET", CATS_KV_KEY, JSON.stringify(data)]);
+}
+
+function fileStoreAllowed() {
+  return (
+    process.env.NODE_ENV !== "production" ||
+    process.env.CATS_STORE === "file"
+  );
+}
+
+async function readStore(): Promise<CatsStoreData> {
+  if (getKvRestConfig()) {
+    try {
+      const fromKv = await readStoreFromKv();
+      if (fromKv) return fromKv;
+    } catch (error) {
+      console.error("Falling back after cats KV read failure", error);
+    }
+    return defaultStore();
+  }
+
+  try {
+    const raw = await readFile(DATA_FILE, "utf8");
+    return normalizeStore(JSON.parse(raw) as CatsStoreData);
   } catch {
     const defaults = defaultStore();
-    try {
-      await mkdir(DATA_DIR, { recursive: true });
-      await writeFile(DATA_FILE, JSON.stringify(defaults, null, 2), "utf8");
-    } catch {
-      // Vercel and other read-only environments use bundled defaults in memory.
+    if (fileStoreAllowed()) {
+      try {
+        await mkdir(DATA_DIR, { recursive: true });
+        await writeFile(DATA_FILE, JSON.stringify(defaults, null, 2), "utf8");
+      } catch {
+        // Vercel and other read-only environments use bundled defaults in memory.
+      }
     }
     return defaults;
   }
@@ -61,6 +119,17 @@ async function ensureDataFile() {
 }
 
 async function writeStore(data: CatsStoreData) {
+  if (getKvRestConfig()) {
+    await writeStoreToKv(data);
+    return;
+  }
+
+  if (!fileStoreAllowed()) {
+    throw new Error(
+      "Cat store is not configured for production. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN.",
+    );
+  }
+
   await mkdir(DATA_DIR, { recursive: true });
   await writeFile(DATA_FILE, JSON.stringify(data, null, 2), "utf8");
 }
@@ -213,6 +282,16 @@ export async function createCat(cat: CatListingRecord) {
   return cat;
 }
 
+async function unlinkUploadedCatImage(id: string) {
+  // Uploads are always written as /cats/<id>.jpg. Avoid removing bundled gallery
+  // assets that ship with the deployment (e.g. duchess-mabel-1.jpg).
+  try {
+    await unlink(path.join(CATS_DIR, `${id}.jpg`));
+  } catch {
+    // file may not exist or filesystem may be read-only in production
+  }
+}
+
 export async function deleteCat(id: string) {
   const store = await readStore();
   const cat = store.cats.find((item) => item.id === id);
@@ -220,14 +299,7 @@ export async function deleteCat(id: string) {
 
   store.cats = store.cats.filter((item) => item.id !== id);
   await writeStore(store);
-
-  if (cat.imagePath) {
-    try {
-      await unlink(path.join(CATS_DIR, path.basename(cat.imagePath)));
-    } catch {
-      // file may not exist
-    }
-  }
+  await unlinkUploadedCatImage(id);
 }
 
 export async function uploadCatImage(id: string, file: File) {
@@ -271,13 +343,8 @@ export async function deleteCatImage(id: string) {
   const index = store.cats.findIndex((cat) => cat.id === id);
   if (index === -1) throw new Error("Cat not found");
 
-  const imagePath = store.cats[index].imagePath;
-  if (imagePath) {
-    try {
-      await unlink(path.join(CATS_DIR, path.basename(imagePath)));
-    } catch {
-      // file may not exist
-    }
+  if (store.cats[index].imagePath) {
+    await unlinkUploadedCatImage(id);
     delete store.cats[index].imagePath;
     delete store.cats[index].imageAlt;
   }
