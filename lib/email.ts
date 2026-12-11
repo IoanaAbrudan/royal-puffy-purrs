@@ -1,5 +1,5 @@
 type EmailMessage = {
-  to: string;
+  to: string | string[];
   subject: string;
   text: string;
   html: string;
@@ -24,6 +24,13 @@ export function isEmailConfigured() {
 export async function sendEmail(message: EmailMessage): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = getFromAddress();
+  const recipients = (Array.isArray(message.to) ? message.to : [message.to])
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  if (recipients.length === 0) {
+    throw new Error("No email recipients configured");
+  }
 
   if (!apiKey || !from) {
     if (process.env.NODE_ENV === "production") {
@@ -32,7 +39,7 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
       );
     }
     console.info(
-      `[dev email] To: ${message.to}\nSubject: ${message.subject}\n${message.text}`,
+      `[dev email] To: ${recipients.join(", ")}\nSubject: ${message.subject}\n${message.text}`,
     );
     return;
   }
@@ -45,7 +52,7 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
     },
     body: JSON.stringify({
       from,
-      to: [message.to],
+      to: recipients,
       subject: message.subject,
       text: message.text,
       html: message.html,
