@@ -9,6 +9,8 @@ type EmailMessage = {
 function getFromAddress() {
   return (
     process.env.EMAIL_FROM ||
+    // Common typo seen in Vercel env setup
+    process.env.EMAIL_FORM ||
     process.env.PASSWORD_RESET_FROM_EMAIL ||
     null
   );
